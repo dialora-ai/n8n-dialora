@@ -1,4 +1,5 @@
 import type { INodeProperties } from 'n8n-workflow';
+import { idempotencyKeyField } from '../../../../common/idempotency';
 
 const showOnlyForUserCreate = {
 	operation: ['create'],
@@ -57,20 +58,5 @@ export const userCreateDescription: INodeProperties[] = [
 			},
 		],
 	},
-	{
-		displayName: 'Idempotency Key',
-		name: 'idempotencyKey',
-		type: 'string',
-		default: '',
-		displayOptions: { show: showOnlyForUserCreate },
-		description:
-			'Optional client-supplied key (≤255 ASCII chars) to make retries safe within a 24-hour window. Replaying with the same key and identical body returns the original response.',
-		routing: {
-			request: {
-				headers: {
-					'Idempotency-Key': '={{ $value || undefined }}',
-				},
-			},
-		},
-	},
+	idempotencyKeyField(showOnlyForUserCreate),
 ];

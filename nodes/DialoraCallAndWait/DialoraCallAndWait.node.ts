@@ -1,9 +1,7 @@
 import {
 	NodeApiError,
 	NodeConnectionTypes,
-	NodeOperationError,
 	WAIT_INDEFINITELY,
-	type IDataObject,
 	type JsonObject,
 	type IExecuteFunctions,
 	type IHookFunctions,
@@ -13,14 +11,26 @@ import {
 	type IWebhookFunctions,
 	type IWebhookResponseData,
 } from 'n8n-workflow';
+import { accountField } from '../common/account';
+import { parseJsonObject } from '../common/json';
+import { listSearch } from '../common/listSearch';
+import { agentLocator, phoneNumberLocator } from '../common/locators';
+import { buildCallAndWaitRequest } from './request';
+
+// Version 2 picks the agent and number from lists and adds the Account field for agency keys. Version 1
+// workflows keep their plain ID fields; both read the values the same way (extractValue).
+const VERSION_2 = { '@version': [{ _cnd: { gte: 2 } }] };
 
 export class DialoraCallAndWait implements INodeType {
+	methods = { listSearch };
+
 	description: INodeTypeDescription = {
 		displayName: 'Dialora Call & Wait',
 		name: 'dialoraCallAndWait',
 		icon: { light: 'file:dialora.svg', dark: 'file:dialora.dark.svg' },
 		group: ['transform'],
-		version: 1,
+		version: [1, 2],
+		defaultVersion: 2,
 		usableAsTool: true,
 		subtitle: '=Call via agent {{$parameter["agentId"]}}',
 		description: 'Start an outbound Dialora call and pause the workflow until the call completes',
@@ -53,6 +63,7 @@ export class DialoraCallAndWait implements INodeType {
 				type: 'string',
 				required: true,
 				default: '',
+				displayOptions: { show: { '@version': [1] } },
 				description: 'ID of the Dialora agent that should make the call',
 			},
 			{
@@ -62,8 +73,16 @@ export class DialoraCallAndWait implements INodeType {
 				required: true,
 				default: '',
 				placeholder: '+15550001111',
+				displayOptions: { show: { '@version': [1] } },
 				description: 'Provisioned, active Dialora number to call from, in E.164 format',
 			},
+			{
+				...accountField(VERSION_2, 'resource'),
+				description:
+					'Optional. With an agency API key the call is placed from the account that holds the From Number; pick the account only when several accounts hold that number. Also narrows the agent and number lists.',
+			},
+			agentLocator(VERSION_2, { description: 'The agent that makes the call' }),
+			phoneNumberLocator(VERSION_2),
 			{
 				displayName: 'To Number',
 				name: 'toNumber',
@@ -127,51 +146,29 @@ export class DialoraCallAndWait implements INodeType {
 	};
 
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
-		const agentId = this.getNodeParameter('agentId', 0) as string;
-		const fromNumber = this.getNodeParameter('fromNumber', 0) as string;
-		const toNumber = this.getNodeParameter('toNumber', 0) as string;
 		const options = this.getNodeParameter('options', 0, {}) as {
 			maxWaitMinutes?: number;
 			metadata?: string;
 			variables?: string;
 		};
-
-		const resumeUrl = this.evaluateExpression('{{ $execution.resumeUrl }}', 0) as string;
-
-		const parseJsonOption = (name: 'metadata' | 'variables'): IDataObject | undefined => {
-			const raw = options[name];
-
-			if (!raw || raw === '{}') return undefined;
-
-			try {
-				return JSON.parse(raw) as IDataObject;
-			} catch {
-				throw new NodeOperationError(this.getNode(), `Option "${name}" is not valid JSON`);
-			}
-		};
+		const { body, qs } = buildCallAndWaitRequest({
+			agentId: this.getNodeParameter('agentId', 0, '', { extractValue: true }) as string,
+			fromNumber: this.getNodeParameter('fromNumber', 0, '', { extractValue: true }) as string,
+			toNumber: this.getNodeParameter('toNumber', 0) as string,
+			resumeUrl: this.evaluateExpression('{{ $execution.resumeUrl }}', 0) as string,
+			accountId: this.getNodeParameter('accountId', 0, '', { extractValue: true }),
+			variables: parseJsonObject(this.getNode(), options.variables, 'Variables'),
+			metadata: parseJsonObject(this.getNode(), options.metadata, 'Metadata'),
+		});
 
 		const credentials = await this.getCredentials('dialoraApi');
 		const baseUrl = (credentials.baseUrl as string).replace(/\/$/, '');
-
-		const body: IDataObject = {
-			agent_id: agentId,
-			from_number: fromNumber.trim(),
-			to_number: toNumber,
-			webhook_url: resumeUrl,
-		};
-
-		const variables = parseJsonOption('variables');
-
-		if (variables) body.variables = variables;
-
-		const metadata = parseJsonOption('metadata');
-
-		if (metadata) body.metadata = metadata;
 
 		try {
 			await this.helpers.httpRequestWithAuthentication.call(this, 'dialoraApi', {
 				method: 'POST',
 				url: `${baseUrl}/api/v1/calls`,
+				qs,
 				body,
 				json: true,
 			});

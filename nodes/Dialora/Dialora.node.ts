@@ -1,8 +1,15 @@
 import { NodeConnectionTypes, type INodeType, type INodeTypeDescription } from 'n8n-workflow';
+import { listSearch } from '../common/listSearch';
 import { DIALORA_REQUEST_DEFAULTS } from '../common/request-defaults';
 import { resourceOptions, dialoraDescription } from './resources';
+import { contactCreateMany } from './resources/account/contact/bulk';
 
 export class Dialora implements INodeType {
+	methods = { listSearch };
+
+	// Create Many batches all input items into bulk requests, which per-item declarative routing cannot do.
+	customOperations = { contact: { createMany: contactCreateMany } };
+
 	description: INodeTypeDescription = {
 		displayName: 'Dialora',
 		name: 'dialora',
