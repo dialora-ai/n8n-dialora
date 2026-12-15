@@ -1,0 +1,12 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"outDir": "./.test-dist/",
+		"rootDir": ".",
+		"declaration": false,
+		"sourceMap": false,
+		"incremental": false,
+		"types": ["node"]
+	},
+	"include": ["credentials/**/*", "nodes/**/*", "test/**/*"]
+}

@@ -24,7 +24,7 @@ export class DialoraApi implements ICredentialType {
 			required: true,
 			default: '',
 			description:
-				'Your Dialora agency API key. Mint one from the Agency dashboard (API Keys). Looks like <code>dlr_live_…</code> in production or <code>dlr_test_…</code> in non-production.',
+				'A Dialora API key: an agency key acts on every account the agency manages, an account key acts only in its own account. Create one under API Keys in the Dialora dashboard. Looks like <code>dlr_live_…</code> in production or <code>dlr_test_…</code> in non-production.',
 		},
 		{
 			displayName: 'Base URL',
@@ -48,8 +48,7 @@ export class DialoraApi implements ICredentialType {
 	test: ICredentialTestRequest = {
 		request: {
 			baseURL: '={{$credentials.baseUrl}}',
-			url: '/api/v1/calls',
-			qs: { limit: 1 },
+			url: '/api/v1/me',
 		},
 	};
 }

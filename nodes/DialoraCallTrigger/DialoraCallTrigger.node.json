@@ -1,0 +1,18 @@
+{
+	"node": "@dialora/n8n-nodes-dialora.dialoraCallTrigger",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Communication", "Productivity", "Miscellaneous", "Sales", "Development"],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/dialora-ai/n8n-nodes#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://docs.dialora.ai/api/v1"
+			}
+		]
+	}
+}
